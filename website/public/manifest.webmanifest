@@ -1,0 +1,20 @@
+{
+  "name": "BEQYSARI FRUIT FARM — Website Terpadu",
+  "short_name": "BEQYSARI FRUIT FARM",
+  "description": "Katalog, scan QR, kasir POS offline-first, booking DP, dan laporan keuangan.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f8f5",
+  "theme_color": "#16a34a",
+  "lang": "id",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Katalog", "url": "/katalog" },
+    { "name": "Kasir", "url": "/kasir" }
+  ]
+}

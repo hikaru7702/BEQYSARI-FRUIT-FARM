@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@theme {
+  --color-leaf-50: #f0fdf4;
+  --color-leaf-100: #dcfce7;
+  --color-leaf-500: #22c55e;
+  --color-leaf-600: #16a34a;
+  --color-leaf-700: #15803d;
+  --color-leaf-900: #14532d;
+  --color-egg-50: #fffbeb;
+  --color-egg-100: #fef3c7;
+  --color-egg-400: #fbbf24;
+  --color-egg-500: #f59e0b;
+  --color-egg-600: #d97706;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: #f7f8f5;
+  color: #1a2b20;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.card {
+  border-radius: 1rem;
+  border: 1px solid rgb(0 0 0 / 0.05);
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn:active { transform: scale(0.98); }
+.btn:disabled { cursor: not-allowed; opacity: 0.5; }
+
+.btn-primary {
+  background: var(--color-leaf-600);
+  color: #fff;
+}
+.btn-primary:hover:not(:disabled) { background: var(--color-leaf-700); }
+
+.btn-ghost {
+  border: 1px solid rgb(0 0 0 / 0.1);
+  background: #fff;
+  color: inherit;
+}
+.btn-ghost:hover:not(:disabled) { background: rgb(0 0 0 / 0.05); }
+
+.input {
+  width: 100%;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(0 0 0 / 0.1);
+  background: #fff;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  outline: none;
+}
+.input:focus {
+  border-color: var(--color-leaf-500);
+  box-shadow: 0 0 0 3px rgb(34 197 94 / 0.18);
+}
+
+.label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgb(0 0 0 / 0.6);
+}
+
+@media print {
+  body * { visibility: hidden; }
+  #struk, #struk * { visibility: visible; }
+  #struk { position: absolute; inset: 0; width: 58mm; padding: 4mm; font-size: 10px; }
+}
