@@ -1,14 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { PAYMENT_METHODS, paymentLabel, type PaymentMethod } from "@/lib/pricing";
 import type { Role } from "@/lib/services";
 import type { Category } from "@/lib/journal";
 import { CATEGORIES, CATEGORY_CARD_LABEL, CATEGORY_FILTER_LABEL } from "@/lib/categories";
 
 export interface AdminData {
-  products: Array<{ id: string; sku: string; name: string; category: string }>;
+  products: Array<{
+    id: string; sku: string; name: string; category: string; description?: string | null;
+    variantId?: string; variantSku?: string; variantName?: string; unit?: string; basePrice?: number;
+  }>;
   catalog: Array<{ variantId: string; variantName: string; category: Category; unit: string; available: number; reserved: number; onHand: number; status: string; price: number }>;
   bookings: Array<Record<string, unknown>>;
   rules: Array<Record<string, unknown>>;
@@ -110,12 +113,42 @@ export function AdminClient({ role, data }: { role: Role; data: AdminData }) {
 type Call = (url: string, body: unknown, method?: string) => Promise<unknown>;
 
 function ProdukForm({ busy, call, products }: { busy: boolean; call: Call; products: AdminData["products"] }) {
-  const [form, setForm] = useState({ sku: "", name: "", category: "TELUR", variantName: "", unit: "KG", basePrice: 20000 });
+  type Product = AdminData["products"][number];
+  const emptyForm = { sku: "", name: "", category: "TELUR", description: "", variantName: "", unit: "KG", basePrice: 20000 };
+  const [form, setForm] = useState(emptyForm);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const set = (k: string, v: string | number) => setForm((f) => ({ ...f, [k]: v }));
+
+  function reset() {
+    setEditingId(null);
+    setForm(emptyForm);
+  }
+
+  function startEdit(p: Product) {
+    setEditingId(p.id);
+    setForm({
+      sku: p.sku, name: p.name, category: p.category, description: p.description ?? "",
+      variantName: p.variantName ?? p.name, unit: p.unit ?? "KG", basePrice: Number(p.basePrice ?? 20000),
+    });
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const payload = editingId ? { ...form, id: editingId } : form;
+    const result = await call("/api/products", payload, editingId ? "PUT" : "POST");
+    if (result) reset();
+  }
+
+  async function remove(p: Product) {
+    if (!window.confirm(`Hapus produk "${p.name}"? Riwayat transaksi tetap disimpan.`)) return;
+    const result = await call("/api/products", { id: p.id }, "DELETE");
+    if (result && editingId === p.id) reset();
+  }
+
   return (
     <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-      <form className="card space-y-3 p-5" onSubmit={(e) => { e.preventDefault(); call("/api/products", form); }}>
-        <h2 className="font-bold text-leaf-900">Tambah Produk</h2>
+      <form className="card space-y-3 p-5" onSubmit={submit}>
+        <h2 className="font-bold text-leaf-900">{editingId ? "Edit Produk" : "Tambah Produk"}</h2>
         <div><label className="label">SKU</label><input className="input" required value={form.sku} onChange={(e) => set("sku", e.target.value)} /></div>
         <div><label className="label">Nama produk</label><input className="input" required value={form.name} onChange={(e) => set("name", e.target.value)} /></div>
         <div><label className="label">Kategori</label><select className="input" value={form.category} onChange={(e) => set("category", e.target.value)}>{CATEGORIES.map((k) => <option key={k} value={k}>{CATEGORY_FILTER_LABEL[k]}</option>)}</select></div>
@@ -124,12 +157,32 @@ function ProdukForm({ busy, call, products }: { busy: boolean; call: Call; produ
           <div><label className="label">Satuan</label><select className="input" value={form.unit} onChange={(e) => set("unit", e.target.value)}><option>KG</option><option>TRAY</option><option>BUTIR</option><option>EKOR</option><option>PACK</option></select></div>
           <div><label className="label">Harga dasar</label><input className="input" type="number" min="1" value={form.basePrice} onChange={(e) => set("basePrice", Number(e.target.value))} /></div>
         </div>
-        <button className="btn-primary w-full" disabled={busy}>Simpan Produk</button>
+        <div><label className="label">Deskripsi (opsional)</label><textarea className="input" rows={2} value={form.description} onChange={(e) => set("description", e.target.value)} /></div>
+        <div className="flex gap-2">
+          <button className="btn-primary flex-1" disabled={busy}>{editingId ? "Simpan Perubahan" : "Simpan Produk"}</button>
+          {editingId && <button type="button" className="btn-ghost" onClick={reset}>Batal</button>}
+        </div>
       </form>
-      <div className="card overflow-hidden">
+      <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="bg-black/[0.03] text-xs uppercase text-black/45"><tr><th className="p-3">SKU</th><th>Nama</th><th>Kategori</th></tr></thead>
-          <tbody>{products.map((p) => <tr key={p.id} className="border-t border-black/5"><td className="p-3 font-mono text-xs">{p.sku}</td><td>{p.name}</td><td>{CATEGORY_CARD_LABEL[p.category as Category] ?? p.category}</td></tr>)}</tbody>
+          <thead className="bg-black/[0.03] text-xs uppercase text-black/45"><tr><th className="p-3">SKU</th><th>Nama</th><th>Kategori</th><th>Varian</th><th>Harga</th><th>Aksi</th></tr></thead>
+          <tbody>
+            {products.map((p) => (
+              <tr key={p.id} className="border-t border-black/5">
+                <td className="p-3 font-mono text-xs">{p.sku}</td>
+                <td>{p.name}</td>
+                <td>{CATEGORY_CARD_LABEL[p.category as Category] ?? p.category}</td>
+                <td>{p.variantName ?? "-"}</td>
+                <td>{rupiah(p.basePrice ?? 0)}</td>
+                <td>
+                  <div className="flex gap-2">
+                    <button type="button" className="btn-ghost" disabled={busy} onClick={() => startEdit(p)}>Edit</button>
+                    <button type="button" className="btn-ghost text-red-600" disabled={busy} onClick={() => remove(p)}>Hapus</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
         </table>
       </div>
     </div>

@@ -677,8 +677,53 @@ export function createStockMovement(input: StockInput) {
   })();
 }
 
-export function listProducts() {
-  return getDb().prepare("SELECT * FROM products ORDER BY category, name").all();
+type Db = ReturnType<typeof getDb>;
+
+/** Selaraskan harga katalog dengan harga dasar varian, dengan rasio grosir yang tetap. */
+function syncVariantPrices(db: Db, variantId: string, basePrice: number) {
+  const existing = db.prepare(
+    "SELECT id, channel, price FROM price_lists WHERE variant_id = ? AND effective_to IS NULL",
+  ).all(variantId) as Array<{ id: string; channel: Channel; price: number }>;
+  const publicPrice = existing.find((p) => p.channel === "PUBLIC")?.price ?? basePrice;
+  const wholesalePrice = existing.find((p) => p.channel === "WHOLESALE")?.price ?? basePrice;
+  const ratio = publicPrice > 0 ? wholesalePrice / publicPrice : 1;
+  const t = nowIso();
+  for (const channel of ["PUBLIC", "POS", "WHOLESALE"] as const) {
+    const price = channel === "WHOLESALE" ? Math.round(basePrice * ratio) : basePrice;
+    const row = existing.find((p) => p.channel === channel);
+    if (row) {
+      db.prepare("UPDATE price_lists SET price = ? WHERE id = ?").run(price, row.id);
+    } else {
+      db.prepare(
+        `INSERT INTO price_lists (id, variant_id, channel, price, effective_from) VALUES (?,?,?,?,?)`,
+      ).run(newId(), variantId, channel, price, t);
+    }
+  }
+}
+
+export interface ProductRow {
+  id: string;
+  sku: string;
+  name: string;
+  category: Category;
+  description: string | null;
+  variantId: string | null;
+  variantSku: string | null;
+  variantName: string | null;
+  unit: string | null;
+  basePrice: number | null;
+}
+
+export function listProducts(): ProductRow[] {
+  return getDb().prepare(`
+    SELECT p.*, v.id AS variantId, v.sku AS variantSku, v.name AS variantName,
+           v.unit, v.base_price AS basePrice
+    FROM products p
+    LEFT JOIN product_variants v ON v.product_id = p.id AND v.is_active = 1
+      AND v.id = (SELECT MIN(v2.id) FROM product_variants v2 WHERE v2.product_id = p.id AND v2.is_active = 1)
+    WHERE p.is_active = 1
+    ORDER BY p.category, p.name
+  `).all() as ProductRow[];
 }
 
 export function createProduct(input: {
@@ -694,14 +739,75 @@ export function createProduct(input: {
   const db = getDb();
   return db.transaction(() => {
     const id = newId();
+    const variantId = newId();
     const t = nowIso();
     db.prepare(
       `INSERT INTO products (id, sku, name, category, description, created_at, updated_at) VALUES (?,?,?,?,?,?,?)`,
     ).run(id, input.sku, input.name, input.category, input.description ?? null, t, t);
     db.prepare(
       `INSERT INTO product_variants (id, product_id, sku, name, unit, base_price, is_active) VALUES (?,?,?,?,?,?,1)`,
-    ).run(newId(), id, `${input.sku}-VAR`, input.variantName, input.unit, input.basePrice);
+    ).run(variantId, id, `${input.sku}-VAR`, input.variantName, input.unit, input.basePrice);
+    syncVariantPrices(db, variantId, input.basePrice);
     audit({ actorId: input.actorId ?? null, action: "PRODUCT_CREATED", entityType: "PRODUCT", entityId: id, after: input });
+    return { id, variantId };
+  })();
+}
+
+/** Ubah data produk beserta varian dan harga katalognya. */
+export function updateProduct(input: {
+  id: string;
+  sku: string;
+  name: string;
+  category: Category;
+  description?: string;
+  variantName?: string;
+  unit?: string;
+  basePrice?: number;
+  actorId?: string;
+}) {
+  const db = getDb();
+  return db.transaction(() => {
+    const product = db.prepare("SELECT id, description FROM products WHERE id = ? AND is_active = 1").get(input.id) as
+      | { id: string; description: string | null }
+      | undefined;
+    if (!product) throw new BizError("Produk tidak ditemukan", "NOT_FOUND", 404);
+
+    const duplicate = db.prepare("SELECT id FROM products WHERE sku = ? AND id <> ?").get(input.sku, input.id);
+    if (duplicate) throw new BizError("SKU sudah digunakan produk lain", "DUPLICATE_SKU", 409);
+
+    const variant = db.prepare(
+      "SELECT id, name, unit, base_price FROM product_variants WHERE product_id = ? AND is_active = 1 ORDER BY id LIMIT 1",
+    ).get(input.id) as { id: string; name: string; unit: string; base_price: number } | undefined;
+    const basePrice = input.basePrice ?? variant?.base_price ?? 0;
+
+    db.prepare(
+      `UPDATE products SET sku = ?, name = ?, category = ?, description = ?, updated_at = ? WHERE id = ?`,
+    ).run(
+      input.sku, input.name, input.category,
+      input.description ?? product.description, nowIso(), input.id,
+    );
+
+    if (variant) {
+      db.prepare(
+        `UPDATE product_variants SET name = ?, unit = ?, base_price = ? WHERE id = ?`,
+      ).run(input.variantName ?? variant.name, input.unit ?? variant.unit, basePrice, variant.id);
+      syncVariantPrices(db, variant.id, basePrice);
+    }
+
+    audit({ actorId: input.actorId ?? null, action: "PRODUCT_UPDATED", entityType: "PRODUCT", entityId: input.id, after: input });
+    return { id: input.id };
+  })();
+}
+
+/** Hapus produk secara lunak: riwayat transaksi & jurnal tetap utuh. */
+export function deleteProduct(id: string, actorId?: string) {
+  const db = getDb();
+  return db.transaction(() => {
+    const product = db.prepare("SELECT id FROM products WHERE id = ? AND is_active = 1").get(id) as { id: string } | undefined;
+    if (!product) throw new BizError("Produk tidak ditemukan", "NOT_FOUND", 404);
+    db.prepare("UPDATE products SET is_active = 0, updated_at = ? WHERE id = ?").run(nowIso(), id);
+    db.prepare("UPDATE product_variants SET is_active = 0 WHERE product_id = ?").run(id);
+    audit({ actorId: actorId ?? null, action: "PRODUCT_DELETED", entityType: "PRODUCT", entityId: id });
     return { id };
   })();
 }
