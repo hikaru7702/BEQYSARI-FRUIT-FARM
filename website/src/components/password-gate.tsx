@@ -84,7 +84,7 @@ export function PasswordGate({
 
         {isDefault && (
           <p className="mt-5 rounded-xl bg-egg-50 p-3 text-xs leading-relaxed text-egg-600">
-            Password bawaan masih digunakan: <strong>ADMIN123</strong>. Setelah masuk, segera ubah lewat menu <strong>🔑 Password</strong> di header.
+            Password bawaan masih digunakan. Nilainya ada di <strong>ADMIN_SEED_PASSWORD</strong> pada file <strong>.env.local</strong> (lihat <strong>.env.example</strong>). Setelah masuk, segera ubah lewat menu <strong>🔑 Password</strong> di header.
           </p>
         )}
       </div>

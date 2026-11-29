@@ -1,6 +1,8 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { SEED_PASSWORD } from "./config";
 
-export const DEFAULT_PASSWORD = "ADMIN123";
+/** Password bawaan berasal dari environment ADMIN_SEED_PASSWORD (lihat .env.example). */
+export const DEFAULT_PASSWORD = SEED_PASSWORD;
 export const PASSWORD_SETTING_KEY = "app.admin_password_hash";
 
 /** Hash kata sandi dengan salt acak; format: scrypt$<salt>$<derive hex>. */

@@ -9,7 +9,7 @@ Implementasi teknis dari blueprint yang ada di `../dokumen-lanjutan/`. Fokus: **
 ```bash
 cd website
 npm install
-cp .env.example .env.local   # opsional; sesuaikan SESSION_SECRET & SMTP bila ingin OTP terkirim email
+cp .env.example .env.local   # wajib: SESSION_SECRET, OTP_SECRET, ADMIN_SEED_PASSWORD; SMTP opsional
 npm run dev                  # http://localhost:3000
 ```
 
@@ -58,6 +58,8 @@ npm test            # Vitest: pricing, FIFO, jurnal, idempotensi, booking, akun 
 
 Riwayat pelanggan: ![Riwayat](docs/screenshots/07-riwayat.png)
 
+Admin — CRUD produk (tambah/edit/hapus lunak): ![CRUD Produk](docs/screenshots/08-admin-crud.png)
+
 Ganti **Mode** di kanan atas header untuk berpindah peran (`PUBLIC`, `CASHIER`, `ADMIN`, `MANAGER`, `ACCOUNTANT`). Hak akses ditegakkan di server, bukan hanya disembunyikan di UI.
 
 ## Login pelanggan (wajib transaksi)
@@ -75,7 +77,7 @@ Ganti **Mode** di kanan atas header untuk berpindah peran (`PUBLIC`, `CASHIER`, 
 Peran **Kasir, Admin, Manajer, dan Akuntan** hanya aktif setelah memasukkan password:
 
 1. Pilih peran di header (atau buka langsung `/kasir`, `/admin`, `/laporan`) → muncul form password.
-2. Password bawaan: **`ADMIN123`** (tersimpan sebagai hash scrypt + salt di `app_settings`, bukan teks biasa).
+2. Password bawaan: nilai **`ADMIN_SEED_PASSWORD`** di `.env.local` (contoh: `ADMIN123`), tersimpan sebagai hash scrypt + salt di `app_settings`, bukan teks biasa. Jika tidak diset, aplikasi membuat password acak dan menampilkannya di log server.
 3. Setelah masuk, klik tombol **🔑 Password** / **⚠ Password** di header → isi **password lama**, **password baru**, ulangi password baru, lalu **Simpan**.
 4. Password berubah kapan saja. Cookie lama otomatis tidak berlaku, sehingga harus membuka akses lagi dengan password baru.
 
@@ -99,7 +101,8 @@ src/lib/services.ts    logika transaksional: katalog, booking, POS, stok, lapora
 src/lib/auth.ts        sesi bertanda tangan (HMAC) + RBAC + status unlock
 src/lib/roles.ts       definisi peran murni (dipakai client & server)
 src/lib/crypto.ts      hash scrypt & verifikasi konstan-waktu
-src/lib/password.ts    password aplikasi (default ADMIN123) + perubahan
+src/lib/config.ts      rahasia dari environment (SESSION_SECRET, OTP_SECRET, ADMIN_SEED_PASSWORD)
+src/lib/password.ts    password aplikasi (dari ADMIN_SEED_PASSWORD) + perubahan
 src/lib/outbox.ts      antrean POS offline di IndexedDB
 src/app/api/**         REST endpoint (validasi Zod + pemeriksaan peran)
 src/app/**             halaman App Router
@@ -111,12 +114,12 @@ tests/**               pengujian unit & integrasi
 
 ```text
 npm run typecheck  ✓
-npm test           38/38 lulus
+npm test           42/42 lulus
 npm run build      ✓ (29 route)
 Smoke test server:
   / , /katalog, /kasir, /admin, /laporan, /scan/TELUR-A → 200
   /api/reports tanpa password → 401 / tanpa peran → 403 (RBAC bekerja)
-  password salah → 401, password bawaan ADMIN123 → unlock berhasil
+  password salah → 401, password dari ADMIN_SEED_PASSWORD → unlock berhasil
   POS 1,5 kg @42.000 → total 63.000; replay → transaksi tetap 1
   Booking DP 30% → DP_PAID → CONFIRMED → FULFILLED
   Neraca selisih = 0 setelah transaksi & booking
@@ -127,7 +130,7 @@ Smoke test server:
 | Topik | Kondisi saat ini | Catatan produksi |
 | --- | --- | --- |
 | Database | SQLite (`better-sqlite3`) karena Docker/PostgreSQL tidak tersedia di mesin ini | Skema sengaja mengikuti Bab 6. Untuk PostgreSQL: ganti tipe `TEXT`→`uuid/timestamptz/numeric`, aktifkan enum & trigger immutability; gunakan `SELECT ... FOR UPDATE` di `createSalesTransaction` |
-| Autentikasi | Cookie HMAC + password aplikasi bersama (default `ADMIN123`, bisa diubah); pembeli Gmail sudah memakai OTP email | Gmail masih verifikasi kode, bukan OAuth Google; produksi: JWT access 15 mnt, refresh rotation, rate limit SMTP, dan 2FA admin sesuai §2.4 |
+| Autentikasi | Cookie HMAC + password aplikasi dari `ADMIN_SEED_PASSWORD` (bisa diubah di aplikasi); pembeli Gmail sudah memakai OTP email | Gmail masih verifikasi kode, bukan OAuth Google; produksi: JWT access 15 mnt, refresh rotation, rate limit SMTP, dan 2FA admin sesuai §2.4 |
 | Payment gateway | Verifikasi manual + `gateway_ref` (simulasi) | Pasang webhook Midtrans dengan verifikasi signature & job rekonsiliasi |
 | Printer | Struk tampil di browser + `window.print()` | Tambah WebUSB/Web Serial untuk printer thermal 58/80 mm |
 | Background Sync | Aktif di Chrome; fallback tombol manual di Safari | Sesuai temuan G-12 di analisis |

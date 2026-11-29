@@ -2,10 +2,11 @@ import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { isGmailEmail, upsertGoogleCustomer, type WebCustomer } from "./customer";
 import { getDb, newId, nowIso } from "./db";
 import { BizError } from "./services";
+import { OTP_SECRET } from "./config";
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
-const otpSecret = () => process.env.OTP_SECRET ?? process.env.SESSION_SECRET ?? "ubah-secret-ini-di-produksi";
+const otpSecret = () => OTP_SECRET;
 
 type OtpRow = {
   id: string;

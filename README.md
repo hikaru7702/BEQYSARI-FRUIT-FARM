@@ -13,7 +13,7 @@ Website katalog, pemesanan dengan DP, kasir/POS offline-first, manajemen stok FI
 ```bash
 cd website
 npm install
-cp .env.example .env.local   # opsional; isi SMTP bila ingin OTP Gmail terkirim email
+cp .env.example .env.local   # wajib: isi SESSION_SECRET, OTP_SECRET, ADMIN_SEED_PASSWORD; SMTP opsional
 npm run dev                  # http://localhost:3000
 ```
 
@@ -44,11 +44,11 @@ Database SQLite dibuat dan di-seed otomatis di `website/data/blueprint.db` saat 
 | Login pelanggan | Akun website (password scrypt) atau Gmail dengan **OTP 6 digit via SMTP**; mode demo menampilkan kode di toast bila SMTP kosong |
 | Riwayat | Daftar booking & transaksi milik akun yang login; endpoint menolak 401 bila belum login |
 | Kasir/POS | Shift, keranjang, QRIS/CASH/DANA, struk, antrean offline via IndexedDB + Background Sync |
-| Admin | Tambah produk, QR code, mutasi stok + jurnal, verifikasi booking, aturan DP |
+| Admin | CRUD produk (tambah/edit/hapus lunak), QR code, mutasi stok + jurnal, verifikasi booking, aturan DP |
 | Laporan | Penjualan per metode bayar, Laba Rugi, Neraca, Neraca Saldo, Jurnal Umum |
 | PWA | Manifest, service worker, ikon 192/512/maskable, halaman offline |
 
-**Password demo aplikasi:** `ADMIN123` (untuk peran Kasir/Admin/Manajer/Akuntan).  
+**Password demo aplikasi:** diambil dari `ADMIN_SEED_PASSWORD` di `.env.local` (contoh pada `.env.example`: `ADMIN123`) untuk peran Kasir/Admin/Manajer/Akuntan. Rahasia sesi/OTP juga wajib diisi lewat environment — tidak ada credential hardcoded di kode.  
 **QR contoh:** `TELUR-KUB`, `TELUR-ENTOK`, `DAGING-KUB`, `DAGING-ENTOK`.
 
 ---
@@ -60,7 +60,7 @@ Database SQLite dibuat dan di-seed otomatis di `website/data/blueprint.db` saat 
 | **Beranda** | ![Beranda](website/docs/screenshots/01-beranda.png) | **Katalog** | ![Katalog](website/docs/screenshots/02-katalog.png) |
 | **Kasir / POS** | ![Kasir](website/docs/screenshots/03-kasir.png) | **Admin — Stok & Mutasi** | ![Admin Stok](website/docs/screenshots/04-admin-stok.png) |
 | **Laporan** | ![Laporan](website/docs/screenshots/05-laporan.png) | **Login Gmail + OTP** | ![OTP](website/docs/screenshots/06-login-gmail-otp.png) |
-| **Riwayat pelanggan** | ![Riwayat](website/docs/screenshots/07-riwayat.png) | | |
+| **Riwayat pelanggan** | ![Riwayat](website/docs/screenshots/07-riwayat.png) | **Admin — CRUD Produk** | ![CRUD Produk](website/docs/screenshots/08-admin-crud.png) |
 
 ---
 
@@ -85,7 +85,7 @@ Dokumentasi lengkap ada di [`website/README.md`](website/README.md) dan [`dokume
 
 ```text
 npm run typecheck  ✓
-npm test           38/38 lulus
+npm test           42/42 lulus
 npm run build      ✓ (29 route)
 Smoke test: / , /katalog, /kasir, /admin, /laporan, /riwayat, /scan/TELUR-KUB → 200
 OTP Gmail demo: kirim kode → verifikasi → cookie bp_customer → sesi tersimpan

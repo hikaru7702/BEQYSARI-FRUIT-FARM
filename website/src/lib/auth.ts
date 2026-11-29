@@ -3,11 +3,12 @@ import { cookies } from "next/headers";
 import { BizError } from "./services";
 import { getPasswordRecord } from "./password";
 import { isPrivileged, ROLES, type Role } from "./roles";
+import { SESSION_SECRET } from "./config";
 
 export { ROLES, isPrivileged, PRIVILEGED_ROLES } from "./roles";
 export type { Role } from "./roles";
 export const COOKIE_NAME = "bp_session";
-const SECRET = process.env.SESSION_SECRET ?? "ubah-secret-ini-di-produksi";
+const SECRET = SESSION_SECRET;
 
 export interface Session {
   role: Role;

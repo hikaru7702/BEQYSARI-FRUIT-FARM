@@ -1,9 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { getCustomerById, type WebCustomer } from "./customer";
+import { SESSION_SECRET } from "./config";
 
 export const CUSTOMER_COOKIE = "bp_customer";
-const SECRET = process.env.SESSION_SECRET ?? "ubah-secret-ini-di-produksi";
+const SECRET = SESSION_SECRET;
 
 function sign(value: string): string {
   return createHmac("sha256", SECRET).update(value).digest("base64url");

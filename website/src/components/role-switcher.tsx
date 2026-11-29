@@ -160,7 +160,7 @@ export function RoleSwitcher({ current }: { current: Role }) {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password"
                 />
-                {isDefault && <p className="mt-2 text-[11px] text-egg-600">Password bawaan: ADMIN123</p>}
+                {isDefault && <p className="mt-2 text-[11px] text-egg-600">Password bawaan: cek ADMIN_SEED_PASSWORD di .env.local</p>}
               </>
             ) : (
               <>

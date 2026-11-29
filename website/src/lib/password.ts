@@ -12,7 +12,7 @@ export interface PasswordRecord {
 
 /**
  * Ambil kata sandi aplikasi. Jika belum ada (database lama / pertama kali),
- * dibuat otomatis dengan nilai bawaan ADMIN123.
+ * dibuat otomatis dari ADMIN_SEED_PASSWORD di environment (lihat .env.example).
  */
 export function getPasswordRecord(): PasswordRecord {
   const db = getDb();
